@@ -134,6 +134,7 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px
 .infoanag{grid-column:span 6;background:var(--accsoft);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1e3a8a;min-height:20px}
 .infoanag:empty{display:none}
 .form>.sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.hintf{display:none;align-items:center;gap:5px;margin-top:5px;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border-radius:7px;padding:5px 8px}
 .tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:text}.tagbox input{border:0!important;box-shadow:none!important;outline:0;flex:1;min-width:180px;padding:4px!important}
 .tagc{display:inline-flex;align-items:center;gap:4px;background:var(--accsoft);color:#1e40af;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:500;white-space:nowrap}.tagc button{border:0;background:none;color:#1e40af;cursor:pointer;font-size:15px;line-height:1;padding:0 0 0 2px}
 .sec{grid-column:span 6;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600;margin-top:6px;padding-top:10px;border-top:1px solid var(--line2)}
@@ -226,6 +227,8 @@ const sino=b=>b?'SI':'NO';
 const giorniA=s=>Math.round((Date.parse(s)-Date.parse(oggi()))/86400000);
 const anag=nome=>db.anagrafiche.find(a=>a.ragione&&nome&&a.ragione.toLowerCase()===nome.toLowerCase());
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
+const normNF=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(^|[^0-9])0+(?=\d)/g,'$1');
+function fatturaDoppia(r){const n=normNF(r.numFattura),i=(r.intestatario||'').trim().toLowerCase(),a=(r.data||'').slice(0,4);if(!n||!i)return null;return db.movimenti.find(m=>m.id!=r.id&&m.tipo===r.tipo&&normNF(m.numFattura)===n&&(m.intestatario||'').trim().toLowerCase()===i&&(!a||(m.data||'').slice(0,4)===a))||null}
 function anagDiCat(n){n=(n||'').toLowerCase();return n?db.anagrafiche.filter(a=>(a.categorie||[]).some(t=>t.toLowerCase()===n)).sort((a,b)=>(a.ragione||'').localeCompare(b.ragione||'')):[]}
 function tuttiTag(){return[...new Set([...db.anagrafiche.flatMap(a=>a.categorie||[]),...db.categorie.map(c=>c.nome)].filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
 function tagDraw(n){$('#tl_'+n).innerHTML=(M.tags[n]||[]).map((t,i)=>`<span class="tagc">${esc(t)}<button type="button" title="Togli" onclick="event.stopPropagation();M.tags['${n}'].splice(${i},1);tagDraw('${n}')">×</button></span>`).join('')}
@@ -371,7 +374,7 @@ function cerca(){
   if(q.length>=2){
     const qn=num(q);
     db.anagrafiche.filter(a=>[a.ragione,a.piva,a.cf,a.citta,a.tel,a.cell].join(' ').toLowerCase().includes(q)).slice(0,8).forEach(a=>add('Anagrafiche','users',a.ragione,a.tipo,()=>apri('anagrafiche',{id:a.id})));
-    db.movimenti.filter(m=>[m.intestatario,m.note,nomeCat(m.categoriaId),nomeSub(m.sottocategoriaId)].join(' ').toLowerCase().includes(q)||(qn&&Math.abs(m.importo-qn)<0.005)).slice(-10).reverse().forEach(m=>add(m.tipo==='E'?'Entrate':'Uscite',m.tipo==='E'?'in':'out',`${m.intestatario||'—'} · € ${euro(m.importo)}`,dIt(m.data),()=>apri(m.tipo==='E'?'entrate':'uscite',{id:m.id})));
+    db.movimenti.filter(m=>[m.intestatario,m.numFattura,m.note,nomeCat(m.categoriaId),nomeSub(m.sottocategoriaId)].join(' ').toLowerCase().includes(q)||(qn&&Math.abs(m.importo-qn)<0.005)).slice(-10).reverse().forEach(m=>add(m.tipo==='E'?'Entrate':'Uscite',m.tipo==='E'?'in':'out',`${m.intestatario||'—'} · € ${euro(m.importo)}`,dIt(m.data),()=>apri(m.tipo==='E'?'entrate':'uscite',{id:m.id})));
     db.assegni.filter(a=>[a.numero,a.intestatario,a.causale].join(' ').toLowerCase().includes(q)||(qn&&Math.abs(a.importo-qn)<0.005)).slice(0,6).forEach(a=>add('Assegni','card',`n.${a.numero||'—'} ${a.intestatario||''} · € ${euro(a.importo)}`,dIt(a.scadenza),()=>apri('assegni',{id:a.id})));
     db.sospesi.filter(s=>(s.intestatario||'').toLowerCase().includes(q)).slice(0,6).forEach(s=>add('Sospesi','hour',s.intestatario,'Dovuto € '+euro(dovutoSosp(s)),()=>apri('sospesi',{id:s.id})));
     db.scadenze.filter(s=>[s.descrizione,s.intestatario].join(' ').toLowerCase().includes(q)).slice(0,6).forEach(s=>add('Scadenziario','cal',s.descrizione||s.intestatario,dIt(s.scadenza),()=>apri('scadenziario',{id:s.id})));
@@ -551,6 +554,7 @@ function cfgMovimenti(tipo){
       {name:'categoriaId',label:'Categoria',type:'select',span:2,options:catOpt,onChange:v=>{const el=$('#f_sottocategoriaId');el.innerHTML='<option value=""></option>'+subOpt({categoriaId:v}).map(o=>`<option value="${o.v}">${esc(o.t)}</option>`).join('')}},
       {name:'sottocategoriaId',label:'Sottocategoria',type:'select',span:2,options:subOpt},
       {name:'importo',label:'Importo €',type:'money',span:1},
+      {name:'numFattura',label:tipo==='U'?'Numero fattura':'Numero documento',span:2},
       {type:'sec',label:'Pagamento e promemoria'},
       {name:'pagato',label:tipo==='U'?'Pagato':'Incassato',type:'check',span:2},
       ...campiScadenza(tipo==='U'?'Da pagare entro':'Da incassare entro'),
@@ -559,12 +563,15 @@ function cfgMovimenti(tipo){
       {name:'foto',type:'foto',label:'Foto fattura / scontrino'}
     ],
     validate:r=>!r.data?'Inserire la data':!r.importo?'Inserire l\'importo':!r.categoriaId?'Scegliere la categoria':(!r.pagato&&!r.scadenza)?'Se non è ancora '+(tipo==='U'?'pagato':'incassato')+' indica la data entro cui farlo (così ti avviso).':null,
-    beforeSave:async r=>{r.tipo=tipo;r.categoriaId=+r.categoriaId||'';r.sottocategoriaId=+r.sottocategoriaId||'';
+    afterFill:()=>{const f=$('#f_numFattura');if(!f)return;let h=$('#hintFatt');if(!h){h=document.createElement('div');h.id='hintFatt';h.className='hintf';f.after(h);const up=()=>{const d=fatturaDoppia({...M.rec,tipo,numFattura:f.value,intestatario:$('#f_intestatario').value,data:$('#f_data').value});h.innerHTML=d?`${ic('info',14)} Già inserita il ${dIt(d.data)} (€ ${euro(d.importo)}, scheda n. ${d.id})`:'';h.style.display=d?'flex':'none'};f.addEventListener('input',up);$('#f_intestatario').addEventListener('change',up);$('#f_data').addEventListener('change',up);h._up=up}h._up()},
+    beforeSave:async r=>{const dd=fatturaDoppia({...r,tipo});if(dd&&!confirm(`Attenzione: la fattura n. ${r.numFattura} di ${r.intestatario} è già stata inserita il ${dIt(dd.data)} (€ ${euro(dd.importo)}, scheda n. ${dd.id}).\n\nVuoi salvarla lo stesso?`))throw new Error('annullato');
+      r.tipo=tipo;r.categoriaId=+r.categoriaId||'';r.sottocategoriaId=+r.sottocategoriaId||'';
       if(r.intestatario&&!anag(r.intestatario)&&confirm(`"${r.intestatario}" non è in anagrafica. Aggiungerlo come ${tipo==='U'?'fornitore':'cliente'}?`))
         await salvaRec('anagrafiche',{tipo:tipo==='U'?'Fornitore':'Cliente',ragione:r.intestatario});},
-    filters:[{type:'daterange',field:'data'},{name:'int',label:'Intestatario',combo:true,get:r=>r.intestatario||''},{name:'cat',label:'Categoria',get:r=>nomeCat(r.categoriaId)},{name:'sub',label:'Sottocategoria',get:r=>nomeSub(r.sottocategoriaId)},{name:'pg',label:'Stato',type:'select',options:()=>['Pagato','Da pagare'],get:r=>r.pagato===false?'Da pagare':'Pagato'}],
+    filters:[{type:'daterange',field:'data'},{name:'int',label:'Intestatario',combo:true,get:r=>r.intestatario||''},{name:'nf',label:'N. fattura',get:r=>r.numFattura||''},{name:'cat',label:'Categoria',get:r=>nomeCat(r.categoriaId)},{name:'sub',label:'Sottocategoria',get:r=>nomeSub(r.sottocategoriaId)},{name:'pg',label:'Stato',type:'select',options:()=>['Pagato','Da pagare'],get:r=>r.pagato===false?'Da pagare':'Pagato'}],
     columns:[
       {label:'Intestatario',get:r=>r.intestatario||''},
+      {label:'N. fattura',get:r=>r.numFattura||''},
       {label:tipo==='U'?'Detraibile':'Imponibile',get:r=>sino(r.detraibile)},
       {label:'Data',get:r=>dIt(r.data),sort:r=>r.data},
       {label:'Data valuta',get:r=>dIt(r.dataValuta),sort:r=>r.dataValuta},
