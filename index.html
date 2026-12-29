@@ -134,6 +134,8 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px
 .infoanag{grid-column:span 6;background:var(--accsoft);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1e3a8a;min-height:20px}
 .infoanag:empty{display:none}
 .form>.sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.pfm{display:none;font-size:11px;color:var(--muted)}
+@media(max-width:700px){#pfTab .pfd{display:none}#pfTab .pfm{display:block}#pfTab td,#pfTab th{padding-left:8px;padding-right:8px}#pfTab .pill{white-space:normal;font-size:11px}#pfBar{gap:8px!important;padding:12px!important}#pfBar .ff{flex:1;min-width:120px}#pfBar .btn.pri{flex:1 1 100%}}
 .hintf{display:none;align-items:center;gap:5px;margin-top:5px;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border-radius:7px;padding:5px 8px}
 .tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:text}.tagbox input{border:0!important;box-shadow:none!important;outline:0;flex:1;min-width:180px;padding:4px!important}
 .tagc{display:inline-flex;align-items:center;gap:4px;background:var(--accsoft);color:#1e40af;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:500;white-space:nowrap}.tagc button{border:0;background:none;color:#1e40af;cursor:pointer;font-size:15px;line-height:1;padding:0 0 0 2px}
@@ -319,7 +321,7 @@ const ic=(n,s)=>`<svg class="i" viewBox="0 0 24 24"${s?` style="width:${s}px;hei
 const NAV=[
  ['Panoramica',[['home','Dashboard','home'],['avvisi','Avvisi e scadenze','bell']]],
  ['Anagrafiche',[['anagrafiche','Clienti e fornitori','users'],['clienti','Clienti','user'],['fornitori','Fornitori','truck']]],
- ['Entrate e uscite',[['uscite','Uscite','out'],['entrate','Entrate','in'],['categorie','Categorie','tag'],['sottocategorie','Sottocategorie','layers']]],
+ ['Entrate e uscite',[['uscite','Uscite','out'],['pagafatture','Paga fatture','wallet'],['entrate','Entrate','in'],['categorie','Categorie','tag'],['sottocategorie','Sottocategorie','layers']]],
  ['Tesoreria',[['scadenziario','Scadenziario','cal'],['assegni','Assegni','card'],['sospesi','Sospesi','hour']]],
  ['Analisi',[['bilancio','Bilancio','chart'],['bilcompl','Bilancio complessivo','pie']]],
  ['Utilità',[['importcsv','Importazione documenti','dl'],['agenda','Agenda telefonica','phone'],['barcode','Codici a barre','barcode'],['codfisc','Codice fiscale','id']]],
@@ -412,7 +414,7 @@ function modulo(cfg,prefill,noNav){
      :fl.type==='select'?`<div class="ff"><label>${fl.label}</label><select id="q_${fl.name}"><option value="">Tutti</option>${fl.options().map(o=>`<option>${esc(o)}</option>`).join('')}</select></div>`
      :`<div class="ff"><label>${fl.label}</label><input id="q_${fl.name}" placeholder="Cerca…" ${fl.combo?'list="dlAnag"':''}></div>`).join('');
   const anno=cfg.anno?`<div class="ff"><label>Anno esercizio</label><select id="selAnno" onchange="mCerca()">${anni().map(a=>`<option>${a}</option>`).join('')}<option value="0">Tutti gli anni</option></select></div>`:'';
-  const act=`<button class="btn" onclick="esportaCSV()">${ic('sheet')} Esporta Excel</button><button class="btn" onclick="window.print()">${ic('print')} Stampa</button><button class="btn pri" onclick="mNuovo()">${ic('plus')} ${cfg.nuovoLabel||'Nuovo'}</button>`;
+  const act=`${cfg.extraAct||''}<button class="btn" onclick="esportaCSV()">${ic('sheet')} Esporta Excel</button><button class="btn" onclick="window.print()">${ic('print')} Stampa</button><button class="btn pri" onclick="mNuovo()">${ic('plus')} ${cfg.nuovoLabel||'Nuovo'}</button>`;
   const html=`
   <div class="kpis" id="mKpi"></div>
   ${fl||anno?`<div class="card filtercard"><div class="fbar-head"><span class="t">${ic('filter')} Filtri</span><span style="display:flex;gap:8px"><button class="btn sm ftog" onclick="$('#fGrid').classList.toggle('on')">Mostra filtri</button><button class="btn sm ghost" onclick="mAzzera()">Azzera</button><button class="btn sm pri" onclick="mCerca()">${ic('search')} Cerca</button></span></div><div class="filters fhide" id="fGrid">${anno}${fl}</div></div>`:''}
@@ -547,6 +549,7 @@ function cfgMovimenti(tipo){
     kpi:l=>{const ap=l.filter(r=>r.pagato===false);return[{l:tipo==='U'?'Da pagare':'Da incassare',v:'€ '+euro(ap.reduce((s,r)=>s+r.importo,0)),d:ap.length+' aperte',ic:'hour',cls:ap.length?'warn':''},{l:tipo==='U'?'Spese detraibili':'Imponibili',v:'€ '+euro(l.filter(r=>r.detraibile).reduce((s,r)=>s+r.importo,0)),ic:'check'}]},
     defaults:()=>({tipo,data:oggi(),dataValuta:oggi(),detraibile:false,pagato:true,avvisoGiorni:3}),
     sort:(a,b)=>(a.data||'').localeCompare(b.data||'')||a.id-b.id,
+    extraAct:tipo==='U'?`<button class="btn" onclick="apri('pagafatture')">${ic('wallet')} Paga più fatture</button>`:'',
     azioni:tipo==='U'?[{l:ic('card')+' Paga con assegno',fn:daUscitaAssegno},{l:ic('hour')+' Metti in sospeso',fn:daUscitaSospeso}]:[],
     fields:[
       {type:'sec',label:'Dati principali'},
@@ -562,6 +565,7 @@ function cfgMovimenti(tipo){
       {type:'sec',label:'Pagamento e promemoria'},
       {name:'pagato',label:tipo==='U'?'Pagato':'Incassato',type:'check',span:2},
       ...campiScadenza(tipo==='U'?'Da pagare entro':'Da incassare entro'),
+      {name:'dataPagamento',label:tipo==='U'?'Pagata il':'Incassata il',type:'date',span:1},{name:'modoPagamento',label:'Come',type:'select',span:1,options:()=>MODI_PAG},
       {type:'sec',label:'Note e allegati'},
       {name:'note',label:'Note',type:'textarea'},
       {name:'foto',type:'foto',label:'Foto fattura / scontrino'}
@@ -569,6 +573,7 @@ function cfgMovimenti(tipo){
     validate:r=>!r.data?'Inserire la data':!r.importo?'Inserire l\'importo':!r.categoriaId?'Scegliere la categoria':(!r.pagato&&!r.scadenza)?'Se non è ancora '+(tipo==='U'?'pagato':'incassato')+' indica la data entro cui farlo (così ti avviso).':null,
     afterFill:()=>{const f=$('#f_numFattura');if(!f)return;let h=$('#hintFatt');if(!h){h=document.createElement('div');h.id='hintFatt';h.className='hintf';f.after(h);const up=()=>{const d=fatturaDoppia({...M.rec,tipo,numFattura:f.value,intestatario:$('#f_intestatario').value,data:$('#f_data').value});h.innerHTML=d?`${ic('info',14)} Già inserita il ${dIt(d.data)} (€ ${euro(d.importo)}, scheda n. ${d.id})`:'';h.style.display=d?'flex':'none'};f.addEventListener('input',up);$('#f_intestatario').addEventListener('change',up);$('#f_data').addEventListener('change',up);h._up=up}h._up()},
     beforeSave:async r=>{const dd=fatturaDoppia({...r,tipo});if(dd&&!confirm(`Attenzione: la fattura n. ${r.numFattura} di ${r.intestatario} è già stata inserita il ${dIt(dd.data)} (€ ${euro(dd.importo)}, scheda n. ${dd.id}).\n\nVuoi salvarla lo stesso?`))throw new Error('annullato');
+      {const o=db.movimenti.find(m=>m.id==r.id);if(r.pagato&&!r.dataPagamento&&o&&o.pagato===false)r.dataPagamento=oggi()}
       r.tipo=tipo;r.categoriaId=+r.categoriaId||'';r.sottocategoriaId=+r.sottocategoriaId||'';
       if(r.intestatario&&!anag(r.intestatario)&&confirm(`"${r.intestatario}" non è in anagrafica. Aggiungerlo come ${tipo==='U'?'fornitore':'cliente'}?`))
         await salvaRec('anagrafiche',{tipo:tipo==='U'?'Fornitore':'Cliente',ragione:r.intestatario});},
@@ -582,7 +587,7 @@ function cfgMovimenti(tipo){
       {label:'Categoria',get:r=>nomeCat(r.categoriaId)},
       {label:'Sottocategoria',get:r=>nomeSub(r.sottocategoriaId)},
       {label:'Importo',get:r=>r.importo,money:true},
-      {label:'Stato',pill:true,get:r=>r.pagato===false?'Entro '+dIt(r.scadenza):(tipo==='U'?'Pagata':'Incassata'),cls:r=>r.pagato===false?'warn':'pos'},
+      {label:'Stato',pill:true,get:r=>r.pagato===false?'Da pagare entro '+dIt(r.scadenza):(tipo==='U'?'Pagata':'Incassata')+(r.dataPagamento?' il '+dIt(r.dataPagamento):''),cls:r=>r.pagato===false?'warn':'pos'},
       {label:'📷',get:r=>(r.foto||[]).length?'📷':''}
     ],
     total:r=>r.importo
@@ -922,12 +927,50 @@ function home(){
   <div class="card tablecard"><div class="tablehead"><span class="t">Ultime registrazioni</span><button class="btn sm" onclick="apri('uscite')">Apri uscite</button></div><div class="gridwrap"><table class="grid"><thead><tr><th>Data</th><th>Tipo</th><th>Intestatario</th><th>Categoria</th><th class="num">Importo</th></tr></thead><tbody>${ult.map(x=>`<tr onclick="apri('${x.tipo==='E'?'entrate':'uscite'}',{id:${x.id}})"><td>${dIt(x.data)}</td><td><span class="pill ${x.tipo==='E'?'pos':''}">${x.tipo==='E'?'Entrata':'Uscita'}</span></td><td>${esc(x.intestatario||'')}</td><td>${esc(nomeCat(x.categoriaId))}</td><td class="num">€ ${euro(x.importo)}</td></tr>`).join('')||`<tr><td colspan="5" class="empty">Ancora nessuna registrazione. Inizia da <b>Nuova uscita</b>.</td></tr>`}</tbody></table></div></div>`,
   {sub:new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · Gestionale Rino',act:`<button class="btn" onclick="apri('bilancio')">${ic('chart')} Bilancio</button><button class="btn pri" onclick="nuovoDa('uscite')">${ic('plus')} Registra uscita</button>`});
 }
+const MODI_PAG=['Contanti','Bonifico','Assegno','Carta','RiBa','Altro'];
+const PF={forn:'',vista:'aperte',sel:new Set()};
+function pagafatture(){
+  const forn=PF.forn,fl=forn.trim().toLowerCase();
+  const tutte=db.movimenti.filter(m=>m.tipo==='U'&&(!fl||(m.intestatario||'').trim().toLowerCase()===fl));
+  const aperte=tutte.filter(m=>m.pagato===false),pagate=tutte.filter(m=>m.pagato!==false);
+  const l=(PF.vista==='aperte'?aperte:PF.vista==='pagate'?pagate:tutte).slice().sort((a,b)=>(a.pagato===false?a.scadenza||a.data:a.data||'').localeCompare(b.pagato===false?b.scadenza||b.data:b.data||''));
+  if(PF.vista==='pagate')l.reverse();
+  [...PF.sel].forEach(id=>{if(!aperte.some(m=>m.id==id))PF.sel.delete(id)});
+  const tot=x=>x.reduce((s,m)=>s+(m.importo||0),0),selL=aperte.filter(m=>PF.sel.has(m.id));
+  const forns=[...new Set(db.movimenti.filter(m=>m.tipo==='U'&&m.pagato===false).map(m=>m.intestatario).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const tab=(k,t,n)=>`<button class="btn ${PF.vista===k?'pri':''}" onclick="PF.vista='${k}';pagafatture()">${t} (${n})</button>`;
+  const riga=m=>{const ap=m.pagato===false,sc=ap&&m.scadenza&&m.scadenza<oggi();return `<tr onclick="${ap?`pfTog(${m.id})`:`apri('uscite',{id:${m.id}})`}" style="cursor:pointer">
+    <td style="width:34px">${ap?`<input type="checkbox" ${PF.sel.has(m.id)?'checked':''} onclick="event.stopPropagation();pfTog(${m.id})">`:''}</td>
+    ${fl?'':`<td>${esc(m.intestatario||'')}</td>`}<td>${esc(m.numFattura||'—')}<div class="pfm">${dIt(m.data)}</div></td><td class="pfd">${dIt(m.data)}</td>
+    <td><span class="pill ${ap?(sc?'neg':'warn'):'pos'}">${ap?(sc?'Scaduta il ':'Da pagare entro ')+dIt(m.scadenza):'Pagata'+(m.dataPagamento?' il '+dIt(m.dataPagamento):'')+(m.modoPagamento?' · '+esc(m.modoPagamento):'')}</span></td>
+    <td style="text-align:right;font-weight:600">€ ${euro(m.importo)}</td></tr>`};
+  finestra('Paga fatture',`
+  <div class="card"><div class="filters" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+    <div class="ff" style="min-width:260px"><label>Fornitore</label><input id="pfForn" list="dlPfForn" value="${esc(forn)}" placeholder="Tutti i fornitori" onchange="PF.forn=this.value;PF.sel.clear();pagafatture()"><datalist id="dlPfForn">${[...new Set([...forns,...db.anagrafiche.filter(a=>a.tipo!=='Cliente').map(a=>a.ragione)])].map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
+    ${forn?`<button class="btn" onclick="PF.forn='';PF.sel.clear();pagafatture()">${ic('x')} Tutti i fornitori</button>`:''}
+  </div>${!forn&&forns.length?`<div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="muted" style="align-self:center">Con fatture da pagare:</span>${forns.map(f=>`<a href="#" class="tagc" style="text-decoration:none" onclick="PF.forn=this.dataset.f;PF.sel.clear();pagafatture();return false" data-f="${esc(f)}">${esc(f)}</a>`).join('')}</div>`:''}</div>
+  <div class="kpis"><div class="kpi"><div class="ic">${ic('hour')}</div><div class="l">Da pagare</div><div class="v ${aperte.length?'neg':''}">€ ${euro(tot(aperte))}</div><div class="d">${aperte.length} fatture</div></div><div class="kpi"><div class="ic">${ic('check')}</div><div class="l">Pagate</div><div class="v pos">€ ${euro(tot(pagate))}</div><div class="d">${pagate.length} fatture</div></div></div>
+  <div class="card tablecard"><div class="tablehead" style="flex-wrap:wrap;gap:8px"><span class="t">${forn?esc(forn):'Tutti i fornitori'}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${tab('aperte','Da pagare',aperte.length)}${tab('pagate','Pagate',pagate.length)}${tab('tutte','Tutte',tutte.length)}</span></div>
+  <div class="gridwrap"><table class="grid" id="pfTab"><thead><tr><th>${PF.vista!=='pagate'&&aperte.length?`<input type="checkbox" title="Seleziona tutte" ${aperte.length&&selL.length===aperte.length?'checked':''} onclick="pfTutte(this.checked)">`:''}</th>${fl?'':'<th>Fornitore</th>'}<th>N. fattura</th><th class="pfd">Data</th><th>Stato</th><th style="text-align:right">Importo</th></tr></thead>
+  <tbody>${l.map(riga).join('')||`<tr><td colspan="6" class="empty">${PF.vista==='aperte'?'Nessuna fattura da pagare. Le fatture da pagare sono le uscite con "Pagato" non spuntato.':'Nessuna fattura.'}</td></tr>`}</tbody></table></div></div>
+  <div class="card" id="pfBar" style="position:sticky;bottom:12px;display:${selL.length?'flex':'none'};gap:12px;flex-wrap:wrap;align-items:flex-end;box-shadow:0 8px 30px rgba(15,23,42,.18)">
+    <div><div class="muted">Selezionate</div><div style="font-size:20px;font-weight:700">${selL.length} · € ${euro(tot(selL))}</div></div>
+    <div class="ff"><label>Pagate il</label><input type="date" id="pfData" value="${oggi()}"></div>
+    <div class="ff"><label>Come</label><select id="pfModo">${MODI_PAG.map(x=>`<option>${x}</option>`).join('')}</select></div>
+    <button class="btn pri" onclick="pfPaga()">${ic('check')} Segna come pagate</button><button class="btn" onclick="PF.sel.clear();pagafatture()">Annulla selezione</button></div>`,
+  {sub:'Scegli il fornitore, spunta le fatture e segnale pagate tutte insieme'});
+}
+function pfTog(id){PF.sel.has(id)?PF.sel.delete(id):PF.sel.add(id);pagafatture()}
+function pfTutte(on){db.movimenti.filter(m=>m.tipo==='U'&&m.pagato===false&&(!PF.forn||(m.intestatario||'').trim().toLowerCase()===PF.forn.trim().toLowerCase())).forEach(m=>on?PF.sel.add(m.id):PF.sel.delete(m.id));pagafatture()}
+async function pfPaga(){const L=db.movimenti.filter(m=>PF.sel.has(m.id)&&m.pagato===false);if(!L.length)return;const d=$('#pfData').value||oggi(),mo=$('#pfModo').value,t=L.reduce((s,m)=>s+(m.importo||0),0);
+  if(!confirm(`Segno come pagate ${L.length} fatture per € ${euro(t)}, il ${dIt(d)} (${mo})?`))return;
+  try{for(const m of L)await salvaRec('movimenti',{...m,pagato:true,dataPagamento:d,modoPagamento:mo});PF.sel.clear();toast(L.length+' fatture segnate come pagate');aggiornaStato();pagafatture()}catch(e){alert('Errore nel salvataggio: '+e.message)}}
 function apri(k,pre){
   chiudiDialogo();chiudiDrawer();chiudiCerca?.();
   CUR=NAVIDX[k]?k:CUR;
   if(k.startsWith('prossimamente:'))return prossimamente(k.split(':')[1]);
   if(CFG[k])return modulo(CFG[k](),pre);
-  ({home,bilancio,bilcompl,codfisc,barcode,backup,ripristino,importcsv,info,avvisi,utenti,esci}[k]||home)();
+  ({home,pagafatture,bilancio,bilcompl,codfisc,barcode,backup,ripristino,importcsv,info,avvisi,utenti,esci}[k]||home)();
 }
 function aggiornaStato(){const n=elencoAvvisi().length,d=$('#nScad');if(d){d.textContent=n;d.style.display=n?'flex':'none'}if($('#nav'))disegnaNav()}
 
