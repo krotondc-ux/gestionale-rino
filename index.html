@@ -232,7 +232,11 @@ function fatturaDoppia(r){const n=normNF(r.numFattura),i=(r.intestatario||'').tr
 function anagDiCat(n){n=(n||'').toLowerCase();return n?db.anagrafiche.filter(a=>(a.categorie||[]).some(t=>t.toLowerCase()===n)).sort((a,b)=>(a.ragione||'').localeCompare(b.ragione||'')):[]}
 function tuttiTag(){return[...new Set([...db.anagrafiche.flatMap(a=>a.categorie||[]),...db.categorie.map(c=>c.nome)].filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
 function tagDraw(n){$('#tl_'+n).innerHTML=(M.tags[n]||[]).map((t,i)=>`<span class="tagc">${esc(t)}<button type="button" title="Togli" onclick="event.stopPropagation();M.tags['${n}'].splice(${i},1);tagDraw('${n}')">×</button></span>`).join('')}
-function tagAdd(n){const el=$('#tg_'+n);if(!el)return;const v=el.value.replace(/,/g,' ').trim();el.value='';if(!v)return;const L=M.tags[n]=M.tags[n]||[];if(!L.some(t=>t.toLowerCase()===v.toLowerCase()))L.push(v);tagDraw(n)}
+function tagAdd(n){const el=$('#tg_'+n);if(!el)return;const v=el.value.replace(/,/g,' ').trim();el.value='';if(!v)return;const L=M.tags[n]=M.tags[n]||[];if(!L.some(t=>t.toLowerCase()===v.toLowerCase()))L.push(v);tagDraw(n);
+  if(n==='sottocategorie'&&M.tags.categorie){const C=M.tags.categorie;db.sottocategorie.filter(x=>x.nome.toLowerCase()===v.toLowerCase()).map(x=>nomeCat(x.categoriaId)).filter(Boolean).slice(0,1).forEach(c=>{if(!C.some(t=>t.toLowerCase()===c.toLowerCase())){C.push(c);tagDraw('categorie')}})}}
+function tuttiSub(){return[...new Set([...db.anagrafiche.flatMap(a=>a.sottocategorie||[]),...db.sottocategorie.map(c=>c.nome)].filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
+function subSugg(){const C=((M.tags&&M.tags.categorie)||[]).map(t=>t.toLowerCase());let L=db.sottocategorie.filter(x=>!C.length||C.includes(nomeCat(x.categoriaId).toLowerCase())).map(x=>x.nome);if(!L.length)L=tuttiSub();$('#dlSub').innerHTML=[...new Set(L)].sort((a,b)=>a.localeCompare(b)).map(t=>`<option value="${esc(t)}">`).join('')}
+function anagDiSub(n){n=(n||'').toLowerCase();return n?db.anagrafiche.filter(a=>(a.sottocategorie||[]).some(t=>t.toLowerCase()===n)).sort((a,b)=>(a.ragione||'').localeCompare(b.ragione||'')):[]}
 function aggiornaDatalist(){$('#dlAnag').innerHTML=db.anagrafiche.map(a=>`<option value="${esc(a.ragione)}">`).join('');if($('#dlTag'))$('#dlTag').innerHTML=tuttiTag().map(t=>`<option value="${esc(t)}">`).join('');
   $('#dlLuoghi').innerHTML=[...new Set(db.assegni.map(a=>a.luogo).filter(Boolean))].map(l=>`<option value="${esc(l)}">`).join('')}
 function anni(){const s=new Set([+oggi().slice(0,4)]);db.movimenti.forEach(m=>m.data&&s.add(+m.data.slice(0,4)));return[...s].sort((a,b)=>b-a)}
@@ -336,7 +340,7 @@ function costruisciMenu(){
    <div id="drawerBack" onclick="chiudiDrawer()"></div><aside id="drawer"></aside>
    <div id="overlay"><div class="box" id="ovBox"></div></div>
    <div id="cmdk" onclick="if(event.target===this)chiudiCerca()"><div class="ck"><div class="in">${ic('search',20)}<input id="ckIn" placeholder="Cerca in tutto il gestionale…" autocomplete="off"><kbd class="muted">Esc</kbd></div><div class="res" id="ckRes"></div></div></div>
-   <div class="toast" id="toast"></div><datalist id="dlAnag"></datalist><datalist id="dlLuoghi"></datalist><datalist id="dlTag"></datalist>`;
+   <div class="toast" id="toast"></div><datalist id="dlAnag"></datalist><datalist id="dlLuoghi"></datalist><datalist id="dlTag"></datalist><datalist id="dlSub"></datalist>`;
   disegnaNav();
   document.addEventListener('click',()=>$('#qpop')?.classList.remove('on'));
   $('#ckIn').addEventListener('input',cerca);$('#ckIn').addEventListener('keydown',ckKey);
@@ -396,7 +400,7 @@ function campoHtml(fd){
   if(fd.type==='select')return `<div class="f" style="${span}"><label>${fd.label}</label><select id="f_${fd.name}"></select></div>`;
   if(fd.type==='foto')return `<div class="f" style="grid-column:span 6"><label>${fd.label||'Foto e documenti'}</label><div class="foto" id="fotoBox"></div></div>`;
   if(fd.type==='info')return `<div class="infoanag" id="f_${fd.name}"></div>`;
-  if(fd.type==='tags')return `<div class="f" style="grid-column:span 6"><label>${fd.label}</label><div class="tagbox" onclick="$('#tg_${fd.name}').focus()"><span id="tl_${fd.name}"></span><input id="tg_${fd.name}" list="dlTag" placeholder="Scrivi o scegli una categoria e premi Invio" onkeydown="if(event.key==='Enter'||event.key===','){event.preventDefault();tagAdd('${fd.name}')}" onchange="tagAdd('${fd.name}')"></div></div>`;
+  if(fd.type==='tags')return `<div class="f" style="grid-column:span 6"><label>${fd.label}</label><div class="tagbox" onclick="$('#tg_${fd.name}').focus()"><span id="tl_${fd.name}"></span><input id="tg_${fd.name}" list="${fd.list||'dlTag'}" placeholder="${fd.ph||'Scrivi o scegli una categoria e premi Invio'}" ${fd.list==='dlSub'?'onfocus="subSugg()"':''} onkeydown="if(event.key==='Enter'||event.key===','){event.preventDefault();tagAdd('${fd.name}')}" onchange="tagAdd('${fd.name}')"></div></div>`;
   if(fd.type==='righe')return `<div class="righe"><div class="rt">${fd.label}</div><div class="ins">${fd.cols.map(c=>`<div class="f"><label>${c.l}</label>${c.type==='select'?`<select id="r_${fd.name}_${c.n}">${c.opts.map(o=>`<option>${o}</option>`).join('')}</select>`:`<input id="r_${fd.name}_${c.n}" type="${c.type==='date'?'date':'text'}" ${c.type==='money'?'inputmode="decimal" style="text-align:right"':''}>`}</div>`).join('')}<button class="btn" type="button" onclick="rigaAdd('${fd.name}')">${ic('plus')} Aggiungi</button></div><div id="rg_${fd.name}"></div></div>`;
   const t=fd.type==='date'?'date':'text';
   return `<div class="f" style="${span}"><label>${fd.label}</label><input type="${t}" id="f_${fd.name}" ${fd.readonly?'readonly':''} ${fd.type==='combo'?'list="dlAnag" autocomplete="off"':''} ${fd.list?`list="${fd.list}" autocomplete="off"`:''} ${fd.type==='money'?'inputmode="decimal" style="text-align:right"':''}></div>`;
@@ -597,6 +601,7 @@ function cfgAnagrafiche(solo){
       {name:'ragione',label:'Ragione sociale / Nome',span:3},
       {name:'tipo',label:'Tipo',type:'select',span:2,noEmpty:true,options:()=>['Cliente','Fornitore','Cliente e fornitore']},
       {name:'categorie',label:'Categorie (puoi metterne più di una)',type:'tags'},
+      {name:'sottocategorie',label:'Sottocategorie (puoi metterne più di una)',type:'tags',list:'dlSub',ph:'Scrivi o scegli una sottocategoria e premi Invio'},
       {name:'piva',label:'Partita IVA',span:2},{name:'cf',label:'Codice fiscale',span:2},{name:'sdi',label:'Codice SDI / PEC',span:2},
       {type:'sec',label:'Sede e contatti'},
       {name:'indirizzo',label:'Indirizzo',span:3},{name:'cap',label:'CAP',span:1},{name:'citta',label:'Città',span:1},{name:'prov',label:'Prov.',span:1},
@@ -610,8 +615,8 @@ function cfgAnagrafiche(solo){
       for(const c of ['movimenti','scadenze','assegni'])for(const m of db[c].filter(m=>m.intestatario===old.ragione))await salvaRec(c,{...m,intestatario:r.ragione});
       for(const m of db.sospesi.filter(m=>m.intestatario===old.ragione))await salvaRec('sospesi',{...m,intestatario:r.ragione});}},
     canDelete:r=>db.movimenti.some(m=>m.intestatario===r.ragione)?'Questa anagrafica è usata in entrate/uscite: non si può eliminare.':null,
-    filters:[{name:'rag',label:'Nome',get:r=>r.ragione},{name:'tg',label:'Categoria',type:'select',options:()=>tuttiTag(),get:r=>r.categorie||[]},{name:'cit',label:'Città',get:r=>r.citta||''},{name:'piv',label:'P.IVA / C.F.',get:r=>(r.piva||'')+' '+(r.cf||'')}],
-    columns:[{label:'ID',get:r=>r.id},{label:'Ragione sociale',get:r=>r.ragione},{label:'Tipo',pill:true,get:r=>r.tipo,cls:r=>r.tipo==='Cliente'?'pos':''},{label:'Categorie',html:true,get:r=>(r.categorie||[]).map(t=>`<span class="tagc">${esc(t)}</span>`).join(' ')},{label:'P.IVA',get:r=>r.piva||''},{label:'Città',get:r=>r.citta||''},{label:'Telefono',get:r=>r.tel||r.cell||''},
+    filters:[{name:'rag',label:'Nome',get:r=>r.ragione},{name:'tg',label:'Categoria',type:'select',options:()=>tuttiTag(),get:r=>r.categorie||[]},{name:'sg',label:'Sottocategoria',type:'select',options:()=>tuttiSub(),get:r=>r.sottocategorie||[]},{name:'cit',label:'Città',get:r=>r.citta||''},{name:'piv',label:'P.IVA / C.F.',get:r=>(r.piva||'')+' '+(r.cf||'')}],
+    columns:[{label:'ID',get:r=>r.id},{label:'Ragione sociale',get:r=>r.ragione},{label:'Tipo',pill:true,get:r=>r.tipo,cls:r=>r.tipo==='Cliente'?'pos':''},{label:'Categorie',html:true,get:r=>(r.categorie||[]).map(t=>`<span class="tagc">${esc(t)}</span>`).join(' ')+((r.sottocategorie||[]).length?'<div style="margin-top:3px">'+r.sottocategorie.map(t=>`<span class="tagc" style="opacity:.75;font-size:11px">${esc(t)}</span>`).join(' ')+'</div>':'')},{label:'P.IVA',get:r=>r.piva||''},{label:'Città',get:r=>r.citta||''},{label:'Telefono',get:r=>r.tel||r.cell||''},
       {label:'Uscite anno',money:true,get:r=>totInt(r.ragione,'U')},{label:'Sospeso',money:true,get:r=>db.sospesi.filter(s=>s.intestatario===r.ragione).reduce((t,s)=>t+dovutoSosp(s),0)}]
   };
 }
@@ -631,11 +636,12 @@ const CFG={
     canDelete:r=>db.movimenti.some(m=>m.categoriaId==r.id)?'Categoria usata in entrate/uscite: non si può eliminare.':null,
     columns:[{label:'ID',get:r=>r.id},{label:'Categoria',get:r=>r.nome},{label:'Vale per',get:r=>r.tipo},{label:'N. sottocategorie',get:r=>db.sottocategorie.filter(s=>s.categoriaId==r.id).length},{label:'Clienti e fornitori',html:true,get:r=>anagDiCat(r.nome).map(a=>`<span class="tagc">${esc(a.ragione)}</span>`).join(' ')}]}),
   sottocategorie:()=>({title:'Sottocategorie',singolare:'Sottocategoria',nuovoLabel:'Nuova sottocategoria',sub:'Dettaglio di ogni categoria (es. Pane, Gas, Fresco Cedi Maiora)',recTitle:r=>r.nome,store:'sottocategorie',sort:(a,b)=>nomeCat(a.categoriaId).localeCompare(nomeCat(b.categoriaId))||a.nome.localeCompare(b.nome),
-    fields:[{name:'id',label:'ID',readonly:true,span:1},{name:'categoriaId',label:'Categoria',type:'select',span:2,options:()=>db.categorie.map(c=>({v:c.id,t:c.nome+' ('+c.tipo+')'}))},{name:'nome',label:'Sottocategoria',span:3}],
-    validate:r=>!r.nome?'Inserire il nome':!r.categoriaId?'Scegliere la categoria':null,beforeSave:r=>{r.categoriaId=+r.categoriaId},
+    fields:[{name:'id',label:'ID',readonly:true,span:1},{name:'categoriaId',label:'Categoria',type:'select',span:2,options:()=>db.categorie.map(c=>({v:c.id,t:c.nome+' ('+c.tipo+')'}))},{name:'nome',label:'Sottocategoria',span:3},
+      {type:'sec',label:'Clienti e fornitori con questa sottocategoria'},{name:'anag',type:'info',render:r=>{const l=anagDiSub(r.nome);return l.length?l.map(a=>`<a href="#" class="tagc" style="text-decoration:none" onclick="apri('anagrafiche',{id:${a.id}});return false">${esc(a.ragione)}</a>`).join(' '):'Nessuno per ora. Si aggiungono dalla scheda del cliente o fornitore, nel campo Sottocategorie.'}}],
+    validate:r=>!r.nome?'Inserire il nome':!r.categoriaId?'Scegliere la categoria':null,beforeSave:async r=>{r.categoriaId=+r.categoriaId;const old=db.sottocategorie.find(c=>c.id==r.id);if(old&&old.nome&&r.nome&&old.nome!==r.nome&&!db.sottocategorie.some(x=>x.id!=r.id&&x.nome===old.nome))for(const a of anagDiSub(old.nome))await salvaRec('anagrafiche',{...a,sottocategorie:a.sottocategorie.map(t=>t.toLowerCase()===old.nome.toLowerCase()?r.nome:t)})},
     canDelete:r=>db.movimenti.some(m=>m.sottocategoriaId==r.id)?'Sottocategoria usata in entrate/uscite: non si può eliminare.':null,
     filters:[{name:'cat',label:'Categoria',get:r=>nomeCat(r.categoriaId)}],
-    columns:[{label:'ID',get:r=>r.id},{label:'Categoria',get:r=>nomeCat(r.categoriaId)},{label:'Sottocategoria',get:r=>r.nome}]}),
+    columns:[{label:'ID',get:r=>r.id},{label:'Categoria',get:r=>nomeCat(r.categoriaId)},{label:'Sottocategoria',get:r=>r.nome},{label:'Clienti e fornitori',html:true,get:r=>anagDiSub(r.nome).map(a=>`<span class="tagc">${esc(a.ragione)}</span>`).join(' ')}]}),
   scadenziario:()=>({title:'Scadenziario',singolare:'Scadenza',nuovoLabel:'Nuova scadenza',sub:'Bollette, F24, rate, fatture da pagare o incassare',recTitle:r=>r.descrizione||r.intestatario||'Scadenza',totLabel:'Ancora aperto',kpi:l=>{const sc=l.filter(r=>!r.pagata&&r.scadenza<oggi());return[{l:'Scadute',v:sc.length,d:'€ '+euro(sc.reduce((s,r)=>s+(r.importo||0),0)),ic:'bell',cls:sc.length?'neg':''}]},store:'scadenze',anno:'scadenza',defaults:()=>({scadenza:oggi(),tipo:'Da pagare',avvisoGiorni:3}),sort:(a,b)=>(a.scadenza||'').localeCompare(b.scadenza||''),
     fields:[{name:'id',label:'ID',readonly:true,span:1},{name:'intestatario',label:'Intestatario',type:'combo',span:3},{name:'tipo',label:'Tipo',type:'select',noEmpty:true,span:2,options:()=>['Da pagare','Da incassare']},
       {name:'descrizione',label:'Descrizione (fattura, rata, F24, bolletta…)',span:3},...campiScadenza(),{name:'importo',label:'Importo €',type:'money',span:1},{name:'pagata',label:'Pagata / incassata',type:'check',span:1},
