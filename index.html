@@ -687,18 +687,20 @@ const CFG={
 
 /* ===================== DA USCITE: ASSEGNO E SOSPESO ===================== */
 function uscitaCorrente(){const r=mLeggi();if(!r.importo||!r.intestatario){alert('Prima compila (o seleziona) un\'uscita con intestatario e importo.');return null}return r}
-function daUscitaAssegno(){
-  const u=uscitaCorrente();if(!u)return;
+async function salvaUscitaPrima(over){const cfg=M.cfg,rec={...mLeggi(),...over};const err=cfg.validate&&cfg.validate(rec);if(err){alert('Prima di continuare salvo l\'uscita, ma manca qualcosa: '+err);return null}
+  try{if(cfg.beforeSave)await cfg.beforeSave(rec);const r=await salvaRec('movimenti',rec);if($('#f_id'))$('#f_id').value=r.id;M.rec=r;aggiornaDatalist();aggiornaStato();return r}catch(e){return null}}
+async function daUscitaAssegno(){
+  if(!uscitaCorrente())return;const u=await salvaUscitaPrima({modoPagamento:'Assegno'});if(!u)return;toast('Uscita salvata');
   const def=CFG.assegni().defaults();
   apri('assegni',{...def,tipo:'Emesso',intestatario:u.intestatario,data:u.data,scadenza:u.dataValuta||u.data,importo:u.importo,causale:[nomeCat(u.categoriaId),nomeSub(u.sottocategoriaId)].filter(Boolean).join(' - '),uscitaId:u.id||null});
   toast('Nuovo assegno emesso: completa numero e salva');
 }
-function daUscitaSospeso(){
-  const u=uscitaCorrente();if(!u)return;
+async function daUscitaSospeso(){
+  const u0=uscitaCorrente();if(!u0)return;const u=await salvaUscitaPrima({pagato:false,scadenza:u0.scadenza||oggi()});if(!u)return;toast('Uscita salvata come da pagare');
   dialogo('Completa operazione inserimento sospeso',`<div style="display:grid;gap:8px;min-width:300px">
     <div class="f"><label>Ragione sociale</label><input id="dsRag" list="dlAnag" value="${esc(u.intestatario)}"></div>
     <div style="display:flex;gap:8px"><div class="f" style="flex:1"><label>Tipo documento</label><select id="dsTipo"><option>Fattura</option><option>DDT</option><option>Scontrino</option><option>Ricevuta</option><option>Altro</option></select></div>
-    <div class="f" style="flex:1"><label>Numero</label><input id="dsNum"></div></div>
+    <div class="f" style="flex:1"><label>Numero</label><input id="dsNum" value="${esc(u.numFattura||'')}"></div></div>
     <div class="muted">Data ${dIt(u.data)} · Importo € ${euro(u.importo)}</div>
     <button class="btn pri" onclick="procediSospeso()">Procedi</button></div>`);
   window._uSosp=u;setTimeout(()=>$('#dsNum').focus(),50);
